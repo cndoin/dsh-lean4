@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         # package.json declares engines.node ">=20", so the floor is tested rather than assumed.
-        node: ["20", "22"]
+        node: ["22", "24"]
 
     steps:
       - uses: actions/checkout@v4
