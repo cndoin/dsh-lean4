@@ -155,6 +155,14 @@ test('runLakeCommand enforces allowlist and safe targets', async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-lean4-lake-'));
   const fakeLake = path.join(tmpDir, process.platform === 'win32' ? 'lake.exe' : 'lake');
   fs.writeFileSync(fakeLake, 'stub', 'utf8');
+  // On POSIX a file is only executable if its mode says so, and isExecutableFile() checks X_OK
+  // rather than merely existing — correctly, because a non-executable file cannot be run. Without
+  // this the stub fails the lookup, runLakeCommand returns "lake not installed", and the injected
+  // execFileFn below is never called. On Windows any regular file counts, which is why this test
+  // passed there and failed on CI.
+  if (process.platform !== 'win32') {
+    fs.chmodSync(fakeLake, 0o755);
+  }
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
   await assert.rejects(
