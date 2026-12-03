@@ -1,7 +1,12 @@
 name: CI
 
-# npm test runs three files covering the Lean LSP client, the verifier, and the package manifest
+# npm test runs three files covering the Lean LSP client, the verifier and the package manifest
 # rules. It takes under two seconds, which is the only kind of check anyone keeps enabled.
+#
+# NO npm CACHE, DELIBERATELY. This repository has no package-lock.json, so setup-node's
+# `cache: npm` fails before any step runs with "Dependencies lock file is not found". Adding a
+# lockfile would be the better fix, but it pins transitive versions and that is a maintainer
+# decision, not a CI one. Until then the install is uncached.
 
 on:
   push:
@@ -33,10 +38,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
 
       - name: Install
-        run: npm ci || npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
 
       - name: Test
         run: npm test
