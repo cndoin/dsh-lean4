@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Lean 4 证明引擎",
+    "description": "将 Lean 4 接入 DeepSeek Harness：提供常驻 Lean 4 LSP 内核校验、Tactic Goal/Hover 查询、受控 Lake 构建与设置面板。"
+  }
+}

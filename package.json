@@ -1,0 +1,80 @@
+{
+  "name": "dsh-lean4",
+  "version": "0.1.0",
+  "author": "cndoin",
+  "description": "DeepSeek Harness (DSH) Lean 4 证明助手插件：提供常驻 Lean 4 LSP 校验、Tactic Goal/Hover 查询、Lake 构建、设置面板与右侧边栏实时监视。",
+  "icon": "icon.svg",
+  "homepage": "https://github.com/cndoin/dsh-lean4#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cndoin/dsh-lean4.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cndoin/dsh-lean4/issues"
+  },
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "scripts",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "install:desktop": "node scripts/install-desktop.mjs",
+    "uninstall:desktop": "node scripts/uninstall-desktop.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "lean4",
+    "lean",
+    "theorem-prover",
+    "lsp",
+    "cordis"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20",
+    "dsh": "0.2.2-rc.4 || 0.2.2-rc.5"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.2-rc.4": "compatible",
+        "0.2.2-rc.5": "compatible"
+      }
+    },
+    "install": {
+      "preferred": "git",
+      "git": "https://github.com/cndoin/dsh-lean4.git",
+      "tarball": "https://codeload.github.com/cndoin/dsh-lean4/tar.gz/refs/heads/main",
+      "zip": "https://codeload.github.com/cndoin/dsh-lean4/zip/refs/heads/main"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  }
+}

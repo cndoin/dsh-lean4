@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Lean 4 Prover",
+    "description": "Connect Lean 4 to DeepSeek Harness with a resident LSP server for formal verification, tactic goals, hover types, and Lake tasks."
+  }
+}
