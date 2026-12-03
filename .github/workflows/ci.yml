@@ -1,0 +1,52 @@
+name: CI
+
+# npm test runs three files covering the Lean LSP client, the verifier, and the package manifest
+# rules. It takes under two seconds, which is the only kind of check anyone keeps enabled.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # package.json declares engines.node ">=20", so the floor is tested rather than assumed.
+        node: ["20", "22"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install
+        run: npm ci || npm install
+
+      - name: Test
+        run: npm test
+
+      # A plugin whose entry points do not parse is broken for every user at load time, which is
+      # the failure a test suite is most likely to miss because it imports selectively.
+      - name: Entry points parse
+        run: |
+          set -euo pipefail
+          for f in client.js lib/*.js scripts/*.mjs tests/*.mjs; do
+            node --check "$f"
+          done
+          echo "all sources parse"
