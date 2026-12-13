@@ -7,6 +7,34 @@ import { fileURLToPath } from 'node:url';
 const PLUGIN_NAME = 'dsh-lean4';
 const pluginDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
+/**
+ * Remove an existing entry at `linkPath`, including a dangling Windows junction.
+ *
+ * A junction whose target no longer exists (for example after the checkout moved
+ * to another drive) still occupies the name. `rmSync` follows the link before
+ * unlinking, so it fails on such a junction and leaves it in place; the plain
+ * `unlinkSync` removes the reparse point itself without touching any target.
+ * @param {string} linkPath - absolute path to remove.
+ */
+function removeExistingLink(linkPath) {
+  let stat;
+  try {
+    stat = fs.lstatSync(linkPath);
+  } catch {
+    return;
+  }
+  if (!stat.isSymbolicLink()) {
+    throw new Error(`拒绝覆盖非符号链接目录: ${linkPath}`);
+  }
+  try {
+    fs.unlinkSync(linkPath);
+    return;
+  } catch {
+    // A directory junction can refuse unlink; fall back to a recursive remove.
+  }
+  fs.rmSync(linkPath, { recursive: true, force: true });
+}
+
 function resolveDesktopProfileDir() {
   const idx = process.argv.indexOf('--profile-dir');
   if (idx >= 0 && process.argv[idx + 1]) {
@@ -57,19 +85,11 @@ function main() {
 
   fs.mkdirSync(nodeModulesDir, { recursive: true });
 
-  let existingStat = null;
   try {
-    existingStat = fs.lstatSync(linkPath);
-  } catch {
-    existingStat = null;
-  }
-
-  if (existingStat) {
-    if (!existingStat.isSymbolicLink()) {
-      console.error(`拒绝覆盖非符号链接目录: ${linkPath}`);
-      process.exit(1);
-    }
-    fs.rmSync(linkPath, { recursive: true, force: true });
+    removeExistingLink(linkPath);
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
   }
 
   fs.symlinkSync(pluginDir, linkPath, 'junction');

@@ -49,17 +49,21 @@ curl https://elan.lean-lang.org/elan-init.sh -sSf | sh
 
 ### 方式一：通过 DSH CLI 或插件管理器安装（推荐）
 
-CLI（例如 `web` / `tui` profile）：
+要求 DSH `^0.3.0-rc.1`（由 `engines.dsh` 声明）。在更低版本上安装会被拒绝，并报 `incompatible-version`。
+
+CLI（`--profile` 必须写在 pnpm 参数之前）：
 
 ```bash
 dsh plugin --profile web add github:cndoin/dsh-lean4
 ```
 
-或在 DeepSeek Harness 桌面端「插件管理 → 从 GitHub / Git 安装」中输入仓库地址：
+或在 DeepSeek Harness 桌面端「插件 → 安装」中输入仓库地址：
 
 ```text
 https://github.com/cndoin/dsh-lean4
 ```
+
+> **升级提示**：若此前用「方式二」挂载过，请先执行 `npm run uninstall:desktop` 再走本方式。桌面端安装脚本会在 profile 的 `node_modules` 里留下一个名为 `dsh-lean4` 的目录联接（junction）；残留联接会让 pnpm 安装时重命名失败并报 `EPERM`。
 
 ### 方式二：克隆源码挂载到本地 DSH Desktop Profile
 
@@ -104,3 +108,5 @@ npm test
 ## 开源协议
 
 [MIT](./LICENSE)
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

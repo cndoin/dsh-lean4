@@ -50,7 +50,7 @@
   "license": "MIT",
   "engines": {
     "node": ">=22",
-    "dsh": "0.2.2-rc.4 || 0.2.2-rc.5"
+    "dsh": "^0.3.0-rc.1"
   },
   "dsh": {
     "manifestVersion": 1,
@@ -59,8 +59,7 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.2.2-rc.4": "compatible",
-        "0.2.2-rc.5": "compatible"
+        "0.3.0-rc.1": "compatible"
       }
     },
     "install": {

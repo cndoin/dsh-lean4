@@ -34,7 +34,13 @@ function main() {
   try {
     const stat = fs.lstatSync(linkPath);
     if (stat.isSymbolicLink()) {
-      fs.rmSync(linkPath, { recursive: true, force: true });
+      // Unlink the reparse point itself: a junction whose target is gone still
+      // occupies the name, and `rmSync` follows the link before removing it.
+      try {
+        fs.unlinkSync(linkPath);
+      } catch {
+        fs.rmSync(linkPath, { recursive: true, force: true });
+      }
       console.log(`已移除链接: ${linkPath}`);
     } else {
       console.warn(`跳过非符号链接目录: ${linkPath}`);
