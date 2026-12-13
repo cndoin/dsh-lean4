@@ -57,6 +57,8 @@ CLI（`--profile` 必须写在 pnpm 参数之前）：
 dsh plugin --profile web add github:cndoin/dsh-lean4
 ```
 
+正式发行版及更新记录：[GitHub Releases](https://github.com/cndoin/dsh-lean4/releases/latest) · [CHANGELOG](./CHANGELOG.md)。如需固定安装 v0.2.0，可使用 `dsh plugin --profile web add github:cndoin/dsh-lean4#v0.2.0`。
+
 或在 DeepSeek Harness 桌面端「插件 → 安装」中输入仓库地址：
 
 ```text
