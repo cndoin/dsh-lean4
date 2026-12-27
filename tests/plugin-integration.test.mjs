@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -417,4 +417,124 @@ test('package.json, locale files, and icon.svg follow dsh-package-manifest rules
     assert.equal(typeof loc.meta?.description, 'string');
     assert.ok(loc.meta.description.trim().length > 0);
   }
+});
+
+test('plugin disposes a failed LSP initialization before returning and can retry', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-lean4-init-fail-'));
+  const { ctx, tools, routes } = createMockContext();
+  const children = [];
+  let failureMode = '--reject-initialize';
+
+  apply(ctx, {
+    configPath: path.join(tmpDir, 'config.json'),
+    lspTimeoutMs: 1000,
+    resolveCommand: () => ({
+      command: process.execPath,
+      args: [mockServerPath, ...(failureMode ? [failureMode] : [])],
+      mode: 'mock-lsp',
+    }),
+    spawnFn: (...args) => {
+      const child = spawn(...args);
+      children.push(child);
+      return child;
+    },
+  });
+
+  t.after(async () => {
+    ctx.emit('dispose');
+    // Always clean up even when a regression leaves an untracked subprocess.
+    for (const child of children) {
+      if (child.exitCode === null && child.signalCode === null) child.kill();
+    }
+    await Promise.all(children.map((child) => (
+      child.exitCode !== null || child.signalCode !== null
+        ? Promise.resolve()
+        : new Promise((resolve) => child.once('exit', resolve))
+    )));
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+
+  const runCheck = () => tools.get('lean_check').execute(
+    { code: 'theorem ok : True := trivial' },
+    { cwd: tmpDir },
+  );
+  for (const [mode, message] of [
+    ['--reject-initialize', /mock initialize rejected/],
+    ['--ignore-initialize', /请求超时.*initialize/],
+  ]) {
+    failureMode = mode;
+    const failed = await runCheck();
+    assert.equal(failed.ok, false);
+    assert.match(failed.text, message);
+    const child = children.at(-1);
+    assert.ok(child.exitCode !== null || child.signalCode !== null, 'failed initialization leaked a child process');
+    const status = await invokeRoute(routes.get('/lean4/api').handler, {
+      method: 'POST',
+      headers: { host: 'localhost:3080' },
+      body: JSON.stringify({ op: 'monitor', workspace: tmpDir }),
+    });
+    assert.equal(JSON.parse(status.body).pool.totalCount, 0);
+  }
+
+  failureMode = '';
+  const recovered = await runCheck();
+  assert.equal(recovered.verified, true);
+  assert.equal(children.length, 3);
+});
+
+test('lean_check never reports a timed-out elaboration as verified, including monitor history', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-lean4-timeout-'));
+  const { ctx, tools, routes } = createMockContext();
+
+  apply(ctx, {
+    configPath: path.join(tmpDir, 'config.json'),
+    resolveCommand: () => ({ command: process.execPath, args: [mockServerPath], mode: 'mock-lsp' }),
+  });
+
+  t.after(async () => {
+    ctx.emit('dispose');
+    await new Promise((r) => setTimeout(r, 60));
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+
+  const check = (code) => tools.get('lean_check').execute({ code, timeoutMs: 1000 }, { cwd: tmpDir });
+  const noDiagnostics = await check('-- MOCK_STALLED_ELABORATION\ntheorem ok : True := trivial');
+  assert.equal(noDiagnostics.status, 'timeout');
+  assert.equal(noDiagnostics.timedOut, true);
+  assert.equal(noDiagnostics.errorCount, 0);
+  assert.deepEqual(noDiagnostics.diagnostics, []);
+  assert.match(noDiagnostics.text, /验证未通过.*timeout/);
+  assert.equal(noDiagnostics.verified, false, 'lack of errors before completion does not verify a proof');
+
+  const partial = await check('-- MOCK_STALLED_ELABORATION\n-- MOCK_PARTIAL_WARNING\ntheorem ok : True := trivial');
+  assert.equal(partial.status, 'timeout');
+  assert.equal(partial.timedOut, true);
+  assert.equal(partial.verified, false);
+  assert.equal(partial.errorCount, 0);
+  assert.equal(partial.warningCount, 1);
+  assert.equal(partial.diagnostics[0].message, 'mock partial warning');
+
+  const monitor = async () => {
+    const resp = await invokeRoute(routes.get('/lean4/api').handler, {
+      method: 'POST',
+      headers: { host: 'localhost:3080' },
+      body: JSON.stringify({ op: 'monitor', workspace: tmpDir }),
+    });
+    return JSON.parse(resp.body).monitor;
+  };
+  const pendingHistory = await monitor();
+  assert.equal(pendingHistory.stats.verifiedRuns, 0);
+  assert.equal(pendingHistory.stats.failedRuns, 2);
+  assert.equal(pendingHistory.latestCheck.status, 'timeout');
+  assert.equal(pendingHistory.latestCheck.verified, false);
+  assert.equal(pendingHistory.latestCheck.warningCount, 1);
+
+  const recovered = await check('theorem ok : True := trivial');
+  assert.equal(recovered.status, 'verified');
+  assert.equal(recovered.timedOut, false);
+  assert.equal(recovered.verified, true);
+  assert.deepEqual(recovered.diagnostics, []);
+  const successHistory = await monitor();
+  assert.equal(successHistory.stats.verifiedRuns, 1);
+  assert.equal(successHistory.stats.failedRuns, 2);
 });
