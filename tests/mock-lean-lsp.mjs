@@ -45,6 +45,22 @@ function publishDoc(uri, version, text) {
     textDocument: { uri, version },
     processing: [{ range: { start: { line: 0, character: 0 }, end: { line: 1, character: 0 } }, kind: 1 }],
   });
+  if (text.includes('-- MOCK_STALLED_ELABORATION')) {
+    // Keep the progress range active. Optionally publish a partial warning
+    // but never tell the client that elaboration completed.
+    if (text.includes('-- MOCK_PARTIAL_WARNING')) {
+      sendNotification('textDocument/publishDiagnostics', {
+        uri,
+        version,
+        diagnostics: [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+          severity: 2,
+          message: 'mock partial warning',
+        }],
+      });
+    }
+    return;
+  }
   setTimeout(() => {
     sendNotification('textDocument/publishDiagnostics', {
       uri,
@@ -60,6 +76,11 @@ function publishDoc(uri, version, text) {
 
 function handleMessage(msg) {
   if (msg.method === 'initialize') {
+    if (process.argv.includes('--ignore-initialize')) return;
+    if (process.argv.includes('--reject-initialize')) {
+      send({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: 'mock initialize rejected' } });
+      return;
+    }
     send({
       jsonrpc: '2.0',
       id: msg.id,
