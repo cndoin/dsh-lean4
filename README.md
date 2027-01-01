@@ -13,6 +13,10 @@
   - 自动按工作区向上探测 `lakefile.toml` / `lakefile.lean` / `lean-toolchain`，Lake 工程自动使用 `lake serve`，独立片段使用 `lean --server`。
   - 严格基于 UTF-8 字节数计算 LSP `Content-Length`（完整支持 `∀ ∃ → ⊢ ℕ` 与中文注释）。
   - 按工作区串行队列同步文档、空闲自动回收、异常退出自动重启。
+- **DeepSeek Harness 0.4 适配**
+  - 通过 `ctx.workingDirectory.ensure(agent, signal)` 跟随会话当前工作目录（含会话中途切换目录与工作树），不再只读取原始 `header.cwd`；`workspace` 参数为相对路径时相对于该目录解析。
+  - 工具执行透传 `exec.signal` 到 LSP 请求、诊断等待、Goal/Hover 查询与 Lake 子进程，取消调用会按 DSH 的取消语义结束。
+  - 客户端注入的样式由 `ctx.effect` 管理，插件热替换或卸载时自动清理。
 - **5 个原生 Agent 工具**（`lib/tools.js`）
   | 工具名 | 作用 |
   | :--- | :--- |
@@ -49,7 +53,7 @@ curl https://elan.lean-lang.org/elan-init.sh -sSf | sh
 
 ### 方式一：通过 DSH CLI 或插件管理器安装（推荐）
 
-要求 DSH `^0.3.0-rc.1`（由 `engines.dsh` 声明）。在更低版本上安装会被拒绝，并报 `incompatible-version`。
+要求 DSH `^0.4.0-rc.2`（由 `engines.dsh` 声明）。在更低版本上安装会被拒绝，并报 `incompatible-version`。
 
 CLI（`--profile` 必须写在 pnpm 参数之前）：
 
@@ -57,7 +61,9 @@ CLI（`--profile` 必须写在 pnpm 参数之前）：
 dsh plugin --profile web add github:cndoin/dsh-lean4
 ```
 
-正式发行版及更新记录：[GitHub Releases](https://github.com/cndoin/dsh-lean4/releases/latest) · [CHANGELOG](./CHANGELOG.md)。如需固定安装 v0.2.0，可使用 `dsh plugin --profile web add github:cndoin/dsh-lean4#v0.2.0`。
+正式发行版及更新记录：[GitHub Releases](https://github.com/cndoin/dsh-lean4/releases/latest) · [CHANGELOG](./CHANGELOG.md)。如需固定安装 v0.3.0，可使用 `dsh plugin --profile web add github:cndoin/dsh-lean4#v0.3.0`。
+
+> **版本兼容**：v0.3.0 起要求 DeepSeek Harness `^0.4.0-rc.2`。仍在使用 DSH 0.3.x 的用户请停留或固定到 v0.2.0；在 DSH 0.4 上 v0.2.0 会因 `incompatible-version` 被拒绝加载。
 
 或在 DeepSeek Harness 桌面端「插件 → 安装」中输入仓库地址：
 
@@ -98,6 +104,8 @@ theorem add_zero_demo (n : Nat) : n + 0 = n := by
 ```
 
 右侧边栏会实时同步本次工具调用记录、耗时、常驻 LSP 进程（PID）与 `verified` 状态。
+
+> **执行主机说明**：Lean 工具只在本机运行（依赖本机 `elan` / `lean` / `lake`）。当会话选择远程执行主机（execution host）时，DeepSeek Harness 会在调用前以 `HOST_UNSUPPORTED` 拒绝这些工具；请切回本机主机使用。
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-lean4",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "cndoin",
   "description": "DeepSeek Harness (DSH) Lean 4 证明助手插件：提供常驻 Lean 4 LSP 校验、Tactic Goal/Hover 查询、Lake 构建、设置面板与右侧边栏实时监视。",
   "icon": "icon.svg",
@@ -51,7 +51,7 @@
   "license": "MIT",
   "engines": {
     "node": ">=22",
-    "dsh": "^0.3.0-rc.1"
+    "dsh": "^0.4.0-rc.2"
   },
   "dsh": {
     "manifestVersion": 1,
@@ -60,7 +60,7 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.3.0-rc.1": "compatible"
+        "0.4.0-rc.2": "compatible"
       }
     },
     "install": {

@@ -559,8 +559,8 @@ window.__ModuleLoader__.load({
                   loading
                     ? '正在探测本机 Lean 4 工具链...'
                     : env?.ready
-                      ? `${compactLeanVersion(exes?.lean?.version)} · 插件 v${data?.pluginVersion || '0.1.0'}`
-                      : `未检测到本机 Lean 4 · 插件 v${data?.pluginVersion || '0.1.0'}`,
+                      ? `${compactLeanVersion(exes?.lean?.version)} · 插件 v${data?.pluginVersion || '0.3.0'}`
+                      : `未检测到本机 Lean 4 · 插件 v${data?.pluginVersion || '0.3.0'}`,
                 ),
               ),
             ),
@@ -1169,6 +1169,22 @@ window.__ModuleLoader__.load({
     }
 
     function apply(ctx) {
+      // DSH 0.4 replaces plugin modules live (HMR). Own the injected <style>
+      // through the plugin context so unloading or rebuilding removes it.
+      const installStyles = () => {
+        ensureStyles();
+        return () => {
+          if (typeof document === 'undefined') return;
+          const existing = document.getElementById(STYLE_ID);
+          if (existing) existing.remove();
+        };
+      };
+      if (typeof ctx.effect === 'function') {
+        ctx.effect(installStyles, 'dsh-lean4: styles');
+      } else {
+        installStyles();
+      }
+
       const registerSettings = () =>
         ctx.slots.inject('settings.section', function* registerLeanSection() {
           yield ctx.slots.register(
@@ -1211,6 +1227,7 @@ window.__ModuleLoader__.load({
               subCtx.slots.register(
                 {
                   name: 'sidebar.right.pane.tab',
+                  // DSH 0.4 dispatches tab bodies by the tab definition's `id`.
                   key: 'dsh-lean4',
                 },
                 Lean4MonitorPanel,

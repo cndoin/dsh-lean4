@@ -190,4 +190,19 @@ test('runLakeCommand enforces allowlist and safe targets', async (t) => {
   assert.equal(res.ok, true);
   assert.deepEqual(capturedArgs.args, ['exe', 'cache', 'get', 'Mathlib.Data.Nat.Basic']);
   assert.equal(capturedArgs.shell, false);
+
+  let printPathsArgs = null;
+  const paths = await runLakeCommand({
+    workspace: tmpDir,
+    action: 'print_paths',
+    config: { lakePath: fakeLake },
+    execFileFn: (_bin, args, opts, cb) => {
+      printPathsArgs = args;
+      cb(null, 'LEAN_SYSROOT=/fake/lean\n', '');
+    },
+  });
+  assert.equal(paths.ok, true);
+  // Bare `lake env` prints NAME=VALUE pairs without a platform-specific printenv.
+  assert.deepEqual(printPathsArgs, ['env']);
+  assert.match(paths.stdout, /LEAN_SYSROOT=/);
 });

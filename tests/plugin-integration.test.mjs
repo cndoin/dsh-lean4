@@ -17,6 +17,7 @@ function createMockContext() {
   const promptSections = new Map();
   const routes = new Map();
   const listeners = new Map();
+  const effectDisposers = [];
 
   const ctx = {
     tools: {
@@ -43,7 +44,9 @@ function createMockContext() {
       }
     },
     effect(fn) {
-      return fn();
+      const result = fn();
+      if (typeof result === 'function') effectDisposers.push(result);
+      return result;
     },
     on(event, fn) {
       if (!listeners.has(event)) listeners.set(event, []);
@@ -51,6 +54,11 @@ function createMockContext() {
     },
     emit(event) {
       for (const fn of listeners.get(event) || []) fn();
+      if (event === 'dispose') {
+        return Promise.all(
+          effectDisposers.splice(0).reverse().map((dispose) => Promise.resolve().then(() => dispose())),
+        ).then(() => undefined);
+      }
     },
   };
 
@@ -102,7 +110,7 @@ test('plugin registers 5 tools, systemPrompt, HTTP API with CSRF guard, and grac
   });
 
   t.after(async () => {
-    ctx.emit('dispose');
+    await ctx.emit('dispose');
     await new Promise((r) => setTimeout(r, 60));
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
@@ -190,7 +198,7 @@ test('plugin works end-to-end through tools with mock LSP server and tracks run 
   });
 
   t.after(async () => {
-    ctx.emit('dispose');
+    await ctx.emit('dispose');
     await new Promise((r) => setTimeout(r, 60));
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
