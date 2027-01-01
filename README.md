@@ -16,7 +16,8 @@
 - **DeepSeek Harness 0.4 适配**
   - 通过 `ctx.workingDirectory.ensure(agent, signal)` 跟随会话当前工作目录（含会话中途切换目录与工作树），不再只读取原始 `header.cwd`；`workspace` 参数为相对路径时相对于该目录解析。
   - 工具执行透传 `exec.signal` 到 LSP 请求、诊断等待、Goal/Hover 查询与 Lake 子进程，取消调用会按 DSH 的取消语义结束。
-  - 客户端注入的样式由 `ctx.effect` 管理，插件热替换或卸载时自动清理。
+  - 宿主资源（工具、提示词、HTTP 路由、常驻 LSP 进程池）和客户端注入样式均由 `ctx.effect` 管理，插件热替换或禁用时自动清理并终止 LSP 进程。
+  - 修复 `lean_lake print_paths` 在 Windows 上因缺少 `printenv` 而失败的问题，改用跨平台的 `lake env`。
 - **5 个原生 Agent 工具**（`lib/tools.js`）
   | 工具名 | 作用 |
   | :--- | :--- |
@@ -109,11 +110,21 @@ theorem add_zero_demo (n : Nat) : n + 0 = n := by
 
 ---
 
+## 常见问题与排障
+
+- **`lean_env_status` 返回 `lean_not_installed` 或 `ready: false`**：先确认终端中 `lean --version`、`lake --version` 可正常返回。若 elan 默认工具链尚未下载（例如 `stable` 指向新版本）或首次下载很慢，可在插件设置页填写 `leanPath` / `lakePath` 指向本机已安装工具链的 `lean.exe` / `lake.exe`，或执行 `elan toolchain install stable` 后重试。
+- **安装或更新插件时报 `EPERM`**：通常是旧的本地目录联接（junction）仍占用 `node_modules/dsh-lean4`。先执行 `npm run uninstall:desktop` 清理旧挂载，再通过 DSH 插件管理器或「插件 → 安装」重新安装；不要手工覆盖 profile 中的 `node_modules`。
+- **验证适配**：已在 DeepSeek Harness `0.4.0-rc.2` 与 Lean `4.36.0` 上实测 5 个工具、设置页与右侧栏槽位、Lake 工程 `lake serve` 及插件禁用后的 LSP 进程回收。
+
+---
+
 ## 开发与测试
 
 ```bash
 npm test
 ```
+
+当前自动化测试共 19 项，覆盖 DSH 0.4 清单与工作目录、取消语义、LSP 池、客户端槽位以及安装脚本。
 
 ## 开源协议
 
